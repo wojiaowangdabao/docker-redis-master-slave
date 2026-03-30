@@ -1,0 +1,131 @@
+name: redis-master-slave
+
+networks:
+  redis-net:
+    driver: bridge
+
+services:
+  redis-master:
+    image: redis:7
+    container_name: redis-master
+    networks:
+      - redis-net
+    command:
+      - redis-server
+      - --requirepass ${REDIS_PASSWORD}
+      - --masterauth ${REDIS_PASSWORD}
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping"]
+      interval: 3s
+      timeout: 30s
+      retries: 5
+      start_period: 5s
+
+  redis-slave1:
+    image: redis:7
+    container_name: redis-slave1
+    networks:
+      - redis-net
+    command:
+      - redis-server
+      - --replicaof redis-master 6379
+      - --requirepass ${REDIS_PASSWORD}
+      - --masterauth ${REDIS_PASSWORD}
+    ports:
+      - "6380:6379"
+    depends_on:
+      redis-master:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping"]
+      interval: 3s
+      timeout: 30s
+      retries: 5
+      start_period: 5s
+
+  redis-slave2:
+    image: redis:7
+    container_name: redis-slave2
+    networks:
+      - redis-net
+    command:
+      - redis-server
+      - --replicaof redis-master 6379
+      - --requirepass ${REDIS_PASSWORD}
+      - --masterauth ${REDIS_PASSWORD}
+    ports:
+      - "6381:6379"
+    depends_on:
+      redis-master:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping"]
+      interval: 3s
+      timeout: 30s
+      retries: 5
+      start_period: 5s
+
+  # ==================== 哨兵 1 ====================
+  sentinel1:
+    image: redis:7
+    container_name: sentinel1
+    networks:
+      - redis-net
+    volumes:
+      - ./sentinel.conf:/etc/sentinel.conf
+    command: sh -c "
+      sleep 1 &&
+      sed 's/\${REDIS_PASSWORD}/'${REDIS_PASSWORD}'/g' /etc/sentinel.conf > /tmp/sentinel.conf &&
+      redis-sentinel /tmp/sentinel.conf
+      "
+    depends_on:
+      redis-master:
+        condition: service_healthy
+      redis-slave1:
+        condition: service_healthy
+      redis-slave2:
+        condition: service_healthy
+
+  # ==================== 哨兵 2 ====================
+  sentinel2:
+    image: redis:7
+    container_name: sentinel2
+    networks:
+      - redis-net
+    volumes:
+      - ./sentinel.conf:/etc/sentinel.conf
+    command: sh -c "
+      sleep 1 &&
+      sed 's/\${REDIS_PASSWORD}/'${REDIS_PASSWORD}'/g' /etc/sentinel.conf > /tmp/sentinel.conf &&
+      redis-sentinel /tmp/sentinel.conf
+      "
+    depends_on:
+      redis-master:
+        condition: service_healthy
+      redis-slave1:
+        condition: service_healthy
+      redis-slave2:
+        condition: service_healthy
+
+  # ==================== 哨兵 3 ====================
+  sentinel3:
+    image: redis:7
+    container_name: sentinel3
+    networks:
+      - redis-net
+    volumes:
+      - ./sentinel.conf:/etc/sentinel.conf
+    command: sh -c "
+      sleep 1 &&
+      sed 's/\${REDIS_PASSWORD}/'${REDIS_PASSWORD}'/g' /etc/sentinel.conf > /tmp/sentinel.conf &&
+      redis-sentinel /tmp/sentinel.conf
+      "
+    depends_on:
+      redis-master:
+        condition: service_healthy
+      redis-slave1:
+        condition: service_healthy
+      redis-slave2:
+        condition: service_healthy
